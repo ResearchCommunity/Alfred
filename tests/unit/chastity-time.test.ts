@@ -94,9 +94,11 @@ describe('transitions', () => {
 		expect(state.timerSeconds).toBe(0);
 	});
 
-	it('extends a running happy hour instead of stacking it', () => {
+	it('adds a second happy hour onto the end of a running one, without stacking the price', () => {
 		const once = startHappyHour(locked(), T0, H);
-		expect(startHappyHour(once, at(0.5), H).happyHourUntil).toEqual(at(1.5));
+		const twice = startHappyHour(once, at(0.5), H);
+		expect(twice.happyHourUntil).toEqual(at(2));
+		expect(startHappyHour(twice, at(3), H).happyHourUntil).toEqual(at(4));
 	});
 
 	it('halves the multiplier during a happy hour', () => {

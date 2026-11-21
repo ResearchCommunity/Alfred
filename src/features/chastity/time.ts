@@ -38,7 +38,6 @@ const DAY = 24 * HOUR;
 
 const elapsed = (from: Date, to: Date) => Math.max(0, Math.floor((to.getTime() - from.getTime()) / 1000));
 export const plusSeconds = (date: Date, seconds: number) => new Date(date.getTime() + seconds * 1000);
-const later = (date: Date, other: Date | null) => (other && other > date ? other : date);
 
 /** The timer counting down from `from` */
 function countDown(state: GameState, from: Date, now: Date): { timerSeconds: number; timerZeroAt: Date } {
@@ -106,10 +105,10 @@ export function adjustBank(state: GameState, now: Date, seconds: number): GameSt
 	return { ...next, bankSeconds: Math.max(0, next.bankSeconds + seconds) };
 }
 
-/** Happy hour: hitting it again during one extends it; it never stacks to a lower price */
+/** Happy hour: hitting it again during one adds its length to the end; it never stacks to a lower price */
 export function startHappyHour(state: GameState, now: Date, seconds: number): GameState {
 	const next = reanchor(state, now);
-	return { ...next, happyHourUntil: later(plusSeconds(now, seconds), next.happyHourUntil) };
+	return { ...next, happyHourUntil: plusSeconds(activeHappyHour(next, now) ?? now, seconds) };
 }
 
 /** When the running happy hour ends, or null if there's none */

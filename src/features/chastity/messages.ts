@@ -54,7 +54,7 @@ function timerLine(result: Extract<ActionResult, { ok: true }>): string {
 	return `-# Timer: ${formatDuration(projection.timerSeconds)} left${state} · adding now costs ${formatMultiplier(result.multiplier)}${happyHour}`;
 }
 
-function describeRoll(roll: Roll, event: GameEvent, config: ChastityConfig): string {
+function describeRoll(roll: Roll, event: GameEvent, config: ChastityConfig, happyHourUntil: Date | null): string {
 	const amount = formatDuration(Math.abs(roll.minutes * 60));
 	const timer =
 		event.timerDeltaSeconds > 0
@@ -69,7 +69,14 @@ function describeRoll(roll: Roll, event: GameEvent, config: ChastityConfig): str
 		return (roll.share ?? 1) >= 1
 			? `${timer}, and the spin was free (${formatCurrency(event.creditSeconds, config.currencyName)} back)`
 			: `${timer}, and ${refundShare(roll.share ?? 1)} the price back (${formatCurrency(event.creditSeconds, config.currencyName)})`;
-	if (roll.effect === 'happyHour') return `adding time costs **half** for everyone for the next ${amount}`;
+	if (roll.effect === 'happyHour') {
+		// Ending later than a fresh one would means it landed on a running one and extended it
+		const extended =
+			happyHourUntil !== null && happyHourUntil.getTime() - event.at.getTime() > roll.minutes * 60_000 + 1000;
+		return extended
+			? `the running happy hour lasts **${amount} longer** (adding time costs **half** for everyone)`
+			: `adding time costs **half** for everyone for the next ${amount}`;
+	}
 	if (roll.effect === 'windfall')
 		return `**+${formatCurrency(event.creditSeconds, config.currencyName)}** for the spinner`;
 	const shortfall = `×${config.bankShortfallFactor.toLocaleString('en-US')}`;
@@ -118,7 +125,7 @@ export function actionPost(result: Extract<ActionResult, { ok: true }>, config: 
 	// spin
 	const roll = result.roll;
 	if (!roll) throw new Error('A spin result without a roll');
-	const outcome = `**${TIER_LABEL[roll.tier]} · ${escapeMarkdown(roll.name)}:** ${describeRoll(roll, event, config)}`;
+	const outcome = `**${TIER_LABEL[roll.tier]} · ${escapeMarkdown(roll.name)}:** ${describeRoll(roll, event, config, result.happyHourUntil)}`;
 	if (roll.tier === 'legendary') {
 		return post(`### ✨ Legendary pull!\n${who} spun the wheel (${cost}). ${outcome}\n${timerLine(result)}`, GOLD);
 	}
@@ -149,7 +156,7 @@ export function legendaryDm(result: Extract<ActionResult, { ok: true }>, config:
 	const roll = result.roll;
 	if (!roll) throw new Error('A legendary DM without a roll');
 	return post(
-		`### ✨ Legendary pull: ${escapeMarkdown(roll.name)}\n${userMention(result.event.actorId ?? '')}: ${describeRoll(roll, result.event, config)}.\n-# Your unlock bank: ${formatDuration(result.projection.bankSeconds)}`,
+		`### ✨ Legendary pull: ${escapeMarkdown(roll.name)}\n${userMention(result.event.actorId ?? '')}: ${describeRoll(roll, result.event, config, result.happyHourUntil)}.\n-# Your unlock bank: ${formatDuration(result.projection.bankSeconds)}`,
 		GOLD,
 	);
 }

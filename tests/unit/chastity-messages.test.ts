@@ -67,7 +67,47 @@ const spin = (name: string, effect: 'bankDrain' | 'heist', bank: number, timer: 
 	return JSON.stringify(actionPost(result, config).components);
 };
 
+/** A Happy hour spin's public post, with the happy hour ending `endsInHours` after the spin */
+const happyHour = (endsInHours: number) => {
+	const result: Extract<ActionResult, { ok: true }> = {
+		ok: true,
+		mode: 'locked',
+		projection: { timerSeconds: 10 * 3600, bankSeconds: 0, timerZeroAt: null, bankDryAt: null },
+		multiplier: 0.5,
+		happyHourUntil: new Date(NOW.getTime() + endsInHours * 3600_000),
+		balanceSeconds: 0,
+		roll: { tier: 'rare', name: 'Happy hour', effect: 'happyHour', minutes: 60 },
+		event: {
+			at: NOW,
+			actorId: '300000000000000003',
+			targetId: null,
+			timerAfterSeconds: null,
+			bankAfterSeconds: null,
+			balanceAfterSeconds: null,
+			rolledMinutes: 60,
+			rules: null,
+			type: 'spin',
+			source: 'wheel',
+			costSeconds: 4 * 3600,
+			creditSeconds: 0,
+			timerDeltaSeconds: 0,
+			bankDeltaSeconds: 0,
+			multiplier: 1,
+			reason: null,
+			tier: 'rare',
+			effect: 'happyHour',
+			outcome: 'Happy hour',
+		},
+	};
+	return JSON.stringify(actionPost(result, config).components);
+};
+
 describe('chastity messages', () => {
+	it('says when a happy hour extended a running one', () => {
+		expect(happyHour(1)).toContain('costs **half** for everyone for the next 1h');
+		expect(happyHour(1.5)).toContain('the running happy hour lasts **1h longer**');
+	});
+
 	it("doesn't let a reason disguise a link", () => {
 		const result: Extract<ActionResult, { ok: true }> = {
 			ok: true,
