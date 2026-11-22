@@ -47,6 +47,7 @@ const BOARD_CHOICES: Record<Board, string> = {
 	added: 'Time added',
 	removed: 'Time removed',
 	spent: 'Currency spent',
+	spins: 'Total spins',
 	legendary: 'Legendary pulls',
 };
 

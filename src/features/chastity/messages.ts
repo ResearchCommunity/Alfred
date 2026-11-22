@@ -266,6 +266,7 @@ const BOARD_TITLE: Record<Board, string> = {
 	added: 'Most time added',
 	removed: 'Most time removed',
 	spent: 'Biggest spenders',
+	spins: 'Most spins',
 	legendary: 'Most legendary pulls',
 };
 
@@ -275,7 +276,11 @@ export function leaderboardPost(
 	config: ChastityConfig,
 ): Post {
 	const value = (n: number) =>
-		board === 'legendary' ? `${n}` : board === 'spent' ? formatCurrency(n, config.currencyName) : formatDuration(n);
+		board === 'spins' || board === 'legendary'
+			? n.toLocaleString('en-US')
+			: board === 'spent'
+				? formatCurrency(n, config.currencyName)
+				: formatDuration(n);
 	const list =
 		rows.length > 0
 			? rows.map((row, i) => `${i + 1}. ${userMention(row.userId)}: ${value(row.value)}`).join('\n')

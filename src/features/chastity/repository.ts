@@ -224,7 +224,7 @@ export async function allWallets(db: Db): Promise<Array<{ userId: string } & Wal
 	return docs.map(({ _id, balanceSeconds, anchoredAt }) => ({ userId: _id, balanceSeconds, anchoredAt }));
 }
 
-export const BOARDS = ['added', 'removed', 'spent', 'legendary'] as const;
+export const BOARDS = ['added', 'removed', 'spent', 'spins', 'legendary'] as const;
 export type Board = (typeof BOARDS)[number];
 
 const BOARD_VALUE: Record<Board, unknown> = {
@@ -238,10 +238,11 @@ const BOARD_VALUE: Record<Board, unknown> = {
 			0,
 		],
 	},
+	spins: { $cond: [{ $eq: ['$type', 'spin'] }, 1, 0] },
 	legendary: { $cond: [{ $eq: ['$tier', 'legendary' satisfies Tier] }, 1, 0] },
 };
 
-/** All-time top members for a board (seconds, or a count for `legendary`) */
+/** All-time top members for a board (seconds, or a count for `spins` and `legendary`) */
 export async function leaderboard(db: Db, board: Board, limit = 10): Promise<Array<{ userId: string; value: number }>> {
 	const rows = await events(db)
 		.aggregate<{ _id: string; value: number }>([

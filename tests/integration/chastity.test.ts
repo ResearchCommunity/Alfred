@@ -124,6 +124,8 @@ describe('chastity repository', () => {
 		// A fully refunded spin isn't spending
 		await appendEvent(db(), { ...event(BOB, H, 'wheel'), type: 'spin', costSeconds: 4 * H, creditSeconds: 4 * H });
 		expect((await leaderboard(db(), 'spent')).find((row) => row.userId === BOB)?.value).toBe(H);
+		// Only spins count, not adds or removes
+		expect(await leaderboard(db(), 'spins')).toEqual([{ userId: BOB, value: 1 }]);
 	});
 });
 
