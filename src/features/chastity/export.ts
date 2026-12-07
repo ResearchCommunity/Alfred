@@ -8,7 +8,9 @@ import { walletBalance } from './wallet.ts';
 
 // The game's history as one file, for working out what needs rebalancing. JSON Lines: a header,
 // then every event oldest first. Members are pseudonyms (m1, m2, … by first appearance; the
-// locked person is "owner"), and what members wrote as reasons is left out.
+// locked person's own actions are "owner"), and what members wrote as reasons is left out.
+// "owner" goes by the event, not the configured owner: when the game changes hands, the old
+// owner's past actions stay "owner" and the new owner's past spins keep their member name.
 
 export const EXPORT_FORMAT = 'alfred-chastity-export';
 /** Discord takes up to 10 MiB per file; past this, the export is gzipped */
@@ -16,9 +18,9 @@ const GZIP_ABOVE = 8 * 1024 * 1024;
 
 const PlainObject = z.record(z.string(), z.unknown());
 
-/** The config's game rules: everything but who and where */
+/** The config's game rules: everything but who, where, and the owner's intro */
 export function gameRules(config: ChastityConfig): Record<string, unknown> {
-	const { ownerId: _owner, channelId: _channel, ...rules } = config;
+	const { ownerId: _owner, channelId: _channel, about: _about, ...rules } = config;
 	// Plain JSON, so it compares equal to what comes back from the database
 	return PlainObject.parse(JSON.parse(JSON.stringify(rules)));
 }
@@ -51,14 +53,13 @@ export async function recordRules(db: Db, config: ChastityConfig, now = new Date
 	return true;
 }
 
-function pseudonyms(ownerId: string): (id: string | null) => string | null {
-	const names = new Map([[ownerId, 'owner']]);
+function pseudonyms(): (id: string | null) => string | null {
+	const names = new Map<string, string>();
 	return (id) => {
 		if (id === null) return null;
 		let name = names.get(id);
 		if (!name) {
-			// The owner holds the first slot, so members start at m1
-			name = `m${names.size}`;
+			name = `m${names.size + 1}`;
 			names.set(id, name);
 		}
 		return name;
@@ -70,12 +71,13 @@ export async function exportGame(
 	config: ChastityConfig,
 	now = new Date(),
 ): Promise<{ name: string; data: Buffer }> {
-	const alias = pseudonyms(config.ownerId);
+	const alias = pseudonyms();
 
 	const lines: string[] = [];
 	for await (const event of allEvents(db)) {
 		const { at, type, source, actorId, targetId, reason: _reason, ...rest } = event;
-		lines.push(JSON.stringify({ at, type, source, actor: alias(actorId), target: alias(targetId), ...rest }));
+		const actor = source === 'owner' ? 'owner' : alias(actorId);
+		lines.push(JSON.stringify({ at, type, source, actor, target: alias(targetId), ...rest }));
 	}
 
 	const stored = await loadState(db);

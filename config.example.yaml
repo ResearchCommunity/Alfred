@@ -60,6 +60,9 @@ chastity:
     ownerId: '000000000000000000'
     # /chastity only works here, and game posts go here
     channelId: '000000000000000000'
+    # Optional: opens /chastity how in the owner's own words (otherwise a short neutral intro)
+    #about: |
+    #    Why I'm doing this, and anything else players should know.
     # Everything else has defaults (see config.schema.json): currencyName, allowancePerDayHours,
     # walletCapHours, startingBalanceHours, bankCapHours, multiplierFlatHours,
     # multiplierTargetDays, multiplierTarget, removeCostRatio,

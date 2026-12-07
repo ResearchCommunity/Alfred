@@ -281,6 +281,12 @@
                     "pattern": "^\\d{17,20}$",
                     "description": "The game channel: /chastity only works here, and game posts go here"
                 },
+                "about": {
+                    "description": "Opens /chastity how: the owner's own words on what this is. Leave out for a short neutral intro.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1500
+                },
                 "currencyName": {
                     "default": "dubloons",
                     "description": "What the currency is called (unit: hours)",

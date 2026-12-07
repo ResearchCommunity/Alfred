@@ -7,6 +7,7 @@ import type { ActionResult, Amount } from '../game.ts';
 import {
 	actionPost,
 	infoReply,
+	howReply,
 	leaderboardPost,
 	legendaryDm,
 	rejection,
@@ -52,7 +53,10 @@ const BOARD_CHOICES: Record<Board, string> = {
 };
 
 /** The members' side of the game. Only works in the configured game channel. */
-@ApplyOptions<Command.Options>({ name: 'chastity', description: "Play with xenorio's chastity timer" })
+@ApplyOptions<Command.Options>({
+	name: 'chastity',
+	description: 'Play the chastity game: add to the timer, take time off, or spin the wheel',
+})
 export class ChastityCommand extends Command {
 	public override registerApplicationCommands(registry: Command.Registry): void {
 		const chastity = this.container.config.chastity;
@@ -106,6 +110,7 @@ export class ChastityCommand extends Command {
 						),
 				)
 				.addSubcommand((sub) => sub.setName('wheel').setDescription("What's on the wheel, and how likely"))
+				.addSubcommand((sub) => sub.setName('how').setDescription('How the game works'))
 				.addSubcommand((sub) =>
 					sub
 						.setName('top')
@@ -141,6 +146,11 @@ export class ChastityCommand extends Command {
 
 		if (subcommand === 'info') {
 			await interaction.reply(infoReply(await game.info(userId), chastity));
+			return;
+		}
+		if (subcommand === 'how') {
+			const view = await game.info(userId);
+			await interaction.reply(howReply(chastity, view.started ? view.multiplier : null));
 			return;
 		}
 		if (subcommand === 'wheel') {

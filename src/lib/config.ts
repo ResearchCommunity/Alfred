@@ -140,6 +140,15 @@ const ChastitySchema = z
 	.strictObject({
 		ownerId: Snowflake.describe('The one person who is locked. Also the only one allowed to use /chastity-admin.'),
 		channelId: Snowflake.describe('The game channel: /chastity only works here, and game posts go here'),
+		about: z
+			.string()
+			.trim()
+			.min(1)
+			.max(1500)
+			.optional()
+			.describe(
+				"Opens /chastity how: the owner's own words on what this is. Leave out for a short neutral intro.",
+			),
 		currencyName: z
 			.string()
 			.trim()

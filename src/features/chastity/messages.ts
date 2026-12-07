@@ -300,7 +300,7 @@ export function rejection(
 	return { content: `${result.reason}${balance}`, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } };
 }
 
-const PINNED = 'Read the pinned message to learn how to play';
+const PINNED = 'Use /chastity how to learn how to play';
 
 /**
  * The game channel's topic. Times are Discord timestamps, which count down live in every
@@ -374,6 +374,56 @@ function describeEffect(effect: Effect, config: ChastityConfig, multiplier: numb
 
 /** `35%`, `7.2%`, `0.5%` */
 const percent = (share: number) => `${(Math.round(share * 1000) / 10).toLocaleString('en-US')}%`;
+
+/** `/chastity how`: the rules, built from the live config so they can't go stale */
+export function howReply(config: ChastityConfig, multiplier: number | null): InteractionReplyOptions {
+	const owner = userMention(config.ownerId);
+	const money = (hours: number) => formatCurrency(hours * 3600, config.currencyName);
+	const hours = (n: number) => `${n.toLocaleString('en-US')}h`;
+	const intro =
+		config.about ??
+		`${owner} is locked in a real chastity cage, and you control the timer. When the game says they're locked, they're actually wearing it.`;
+	const now =
+		multiplier === null
+			? ''
+			: ` Right now it's **${formatMultiplier(multiplier)}**: adding costs ${formatCurrency(addPriceSeconds(1, multiplier), config.currencyName)} per hour and a spin ${formatCurrency(spinPriceSeconds(config, multiplier), config.currencyName)}.`;
+
+	const sections = [
+		`## How to play\n${intro}`,
+		[
+			'### The timer',
+			`The timer is in this channel's description (it can lag behind, Discord limits how often bots may change it) and in \`/chastity info\` (always accurate). While it runs, ${owner} stays locked.`,
+			`When it runs out, that doesn't unlock them. Every minute it sits at zero goes into their **unlock bank**, up to ${hours(config.bankCapHours)}. They can spend the bank to unlock whenever they like, and the timer pauses while they're out.`,
+		].join('\n'),
+		[
+			`### Your ${config.currencyName}`,
+			`Everyone but ${owner} has a balance. You start with **${money(config.startingBalanceHours)}** and gain **${money(config.allowancePerDayHours)} a day**, trickling in, until you hold ${money(config.walletCapHours)}.`,
+		].join('\n'),
+		[
+			'### Commands',
+			'- `/chastity info`: time left, current prices, and your balance',
+			`- \`/chastity add\`: adds time. An hour costs **the multiplier** in ${config.currencyName} (1 at 1.0x, 2 at 2.0x). Give \`hours\`, or an \`amount\` of ${config.currencyName} to spend.`,
+			`- \`/chastity remove\`: takes time off, **${money(config.removeCostRatio)} per hour**, no multiplier`,
+			`- \`/chastity spin\`: spins the wheel for **${money(config.spinCostHours)} × the multiplier**. It adds time more often than it takes it off, and legendary pulls reach the unlock bank. \`/chastity wheel\` shows the odds.`,
+			`- \`/chastity send\`: gives some of your ${config.currencyName} to someone else, even past their cap, so you can team up`,
+			'- `/chastity top`: leaderboards',
+		].join('\n'),
+		[
+			'### The multiplier',
+			`The more time on the timer, the more adding and spinning cost. Up to ${hours(config.multiplierFlatHours)} left it's ${formatMultiplier(1)}; past that it climbs, slowly at first, to ${formatMultiplier(config.multiplierTarget)} at ${config.multiplierTargetDays.toLocaleString('en-US')} days. A happy hour from the wheel halves it for everyone.${now}`,
+		].join('\n'),
+	];
+
+	return {
+		components: [
+			new ContainerBuilder()
+				.setAccentColor(ACCENT)
+				.addTextDisplayComponents(new TextDisplayBuilder().setContent(sections.join('\n\n'))),
+		],
+		flags: [MessageFlags.IsComponentsV2, MessageFlags.Ephemeral],
+		allowedMentions: { parse: [] },
+	};
+}
 
 /** `/chastity wheel`: the loot table, built from the live config */
 export function wheelReply(config: ChastityConfig, multiplier: number | null): InteractionReplyOptions {

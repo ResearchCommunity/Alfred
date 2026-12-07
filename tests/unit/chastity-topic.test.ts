@@ -20,11 +20,11 @@ const view = (overrides: Partial<Extract<InfoView, { started: true }>> = {}): In
 });
 
 describe('channelTopic', () => {
-	it('shows when a locked owner unlocks, live, and points to the pinned guide', () => {
+	it('shows when a locked owner unlocks, live, and points to /chastity how', () => {
 		const topic = channelTopic(view());
 		expect(topic).toContain(`unlocks <t:${unix(at(76))}:R> (<t:${unix(at(76))}:f>)`);
 		expect(topic).toContain('adding costs 2.0x');
-		expect(topic).toContain('Read the pinned message');
+		expect(topic).toContain('Use /chastity how');
 	});
 
 	it('mentions a running happy hour', () => {

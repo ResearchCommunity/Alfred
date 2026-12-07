@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ActionResult } from '../../src/features/chastity/game.ts';
-import { actionPost, momentMessages } from '../../src/features/chastity/messages.ts';
+import { actionPost, howReply, momentMessages } from '../../src/features/chastity/messages.ts';
 import type { GameState } from '../../src/features/chastity/time.ts';
 import { DEFAULT_WHEEL } from '../../src/features/chastity/wheel.ts';
 
@@ -103,6 +103,20 @@ const happyHour = (endsInHours: number) => {
 };
 
 describe('chastity messages', () => {
+	it('explains the game from the config, with the owner mentioned and an optional own intro', () => {
+		const text = JSON.stringify(howReply(config, 2).components);
+		expect(text).toContain('<@100000000000000001> is locked in a real chastity cage');
+		expect(text).toContain('gain **8 dubloons a day**');
+		expect(text).toContain('**3 dubloons per hour**, no multiplier');
+		expect(text).toContain('**4 dubloons × the multiplier**');
+		expect(text).toContain("Right now it's **2.0x**");
+		expect(JSON.stringify(howReply(config, null).components)).not.toContain('Right now');
+
+		const own = JSON.stringify(howReply({ ...config, about: 'My own words.' }, null).components);
+		expect(own).toContain('My own words.');
+		expect(own).not.toContain('is locked in a real chastity cage');
+	});
+
 	it('says when a happy hour extended a running one', () => {
 		expect(happyHour(1)).toContain('costs **half** for everyone for the next 1h');
 		expect(happyHour(1.5)).toContain('the running happy hour lasts **1h longer**');

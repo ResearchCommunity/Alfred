@@ -266,6 +266,36 @@ describe('chastity game', () => {
 		expect(events[3]).not.toHaveProperty('reason');
 	});
 
+	it('hands the game to a new owner: the old one plays as a member, and the export keeps who did what', async () => {
+		const before = await freshGame(pick(0, 0));
+		await before.memberSpin(BOB);
+		expect((await before.reset(OWNER, false)).ok).toBe(true);
+
+		// Only the configured ID changes
+		const after = new Game(db(), { ...config, ownerId: BOB }, () => T0, pick(0, 0));
+		expect((await after.reset(OWNER, false)).ok).toBe(false);
+		expect((await after.start(BOB, 2 * 24 * H)).ok).toBe(true);
+		expect(await after.memberSpin(BOB)).toMatchObject({ ok: false, reason: "You're the one in the cage." });
+		// The old owner starts out like any new member
+		expect(await after.memberSpin(OWNER)).toMatchObject({ ok: true, roll: { name: 'Nudge' } });
+		expect(await after.info(OWNER)).toMatchObject({ started: true, balanceSeconds: expect.any(Number) });
+
+		const { data } = await exportGame(db(), { ...config, ownerId: BOB }, T0);
+		const events = data
+			.toString()
+			.trimEnd()
+			.split('\n')
+			.slice(1)
+			.map((line) => Line.parse(JSON.parse(line)));
+		expect(events.map((e) => [e.type, e.actor])).toEqual([
+			['start', 'owner'],
+			['spin', 'm1'],
+			['reset', 'owner'],
+			['start', 'owner'],
+			['spin', 'm2'],
+		]);
+	});
+
 	it('tells how long the current stretch has lasted: since the start, an unlock, or the last relock', async () => {
 		await freshGame();
 		const at = (hours: number) => new Game(db(), config, () => new Date(T0.getTime() + hours * H * 1000));
