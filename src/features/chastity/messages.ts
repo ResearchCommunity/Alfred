@@ -375,11 +375,13 @@ function describeEffect(effect: Effect, config: ChastityConfig, multiplier: numb
 /** `35%`, `7.2%`, `0.5%` */
 const percent = (share: number) => `${(Math.round(share * 1000) / 10).toLocaleString('en-US')}%`;
 
+/** `24h`, `1.5h` */
+const hours = (n: number) => `${n.toLocaleString('en-US')}h`;
+
 /** `/chastity how`: the rules, built from the live config so they can't go stale */
 export function howReply(config: ChastityConfig, multiplier: number | null): InteractionReplyOptions {
 	const owner = userMention(config.ownerId);
-	const money = (hours: number) => formatCurrency(hours * 3600, config.currencyName);
-	const hours = (n: number) => `${n.toLocaleString('en-US')}h`;
+	const money = (amount: number) => formatCurrency(amount * 3600, config.currencyName);
 	const intro =
 		config.about ??
 		`${owner} is locked in a real chastity cage, and you control the timer. When the game says they're locked, they're actually wearing it.`;
