@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { parse as parseYaml } from 'yaml';
 import { z } from 'zod';
 import { DEFAULT_WHEEL, WheelSchema } from '../features/chastity/wheel.ts';
+import { DEFAULT_ALIASES, DEFAULT_LISTS, LIST_FORMATS } from '../features/link-cleaner/defaults.ts';
 import { MAX_RULES_LENGTH, rulesLength } from '../features/onboarding/rules-text.ts';
 
 // NOTE: this module is also imported by scripts/generate-config-schema.ts, which runs
@@ -23,6 +24,8 @@ const PresenceSchema = z
 	})
 	.describe("The bot's online status and activity");
 
+const Hostname = z.string().regex(/^(?:[a-z0-9-]+\.)+[a-z0-9-]+$/, 'A lowercase hostname like fxinstagram.com');
+
 const LinkCleanerSchema = z
 	.strictObject({
 		enabled: z.boolean().default(true),
@@ -30,6 +33,31 @@ const LinkCleanerSchema = z
 			.array(Snowflake)
 			.default([])
 			.describe('Channels (and their threads) where links are left untouched'),
+		refreshHours: z.number().positive().default(12).describe('How often the rule lists are downloaded again'),
+		lists: z
+			.array(
+				z.strictObject({
+					name: z
+						.string()
+						.trim()
+						.min(1)
+						.describe('Shown in logs; also the key the last good copy is stored under'),
+					format: z
+						.enum(LIST_FORMATS)
+						.describe('clearurls: ClearURLs JSON; adblock: $removeparam filter list'),
+					url: z.url({ protocol: /^https$/ }),
+				}),
+			)
+			.default(DEFAULT_LISTS)
+			.refine(
+				(lists) => new Set(lists.map((list) => list.name)).size === lists.length,
+				'List names must be unique',
+			)
+			.describe('Rule lists, fetched at startup and every refreshHours. Remove one to stop using it.'),
+		aliases: z
+			.record(Hostname, Hostname)
+			.default(DEFAULT_ALIASES)
+			.describe("Mirror domain → original: links to the mirror (and its subdomains) get the original's rules"),
 	})
 	.describe('Strips tracking parameters from posted links and reposts the message as its author');
 
@@ -194,6 +222,7 @@ const ChastitySchema = z
 	.describe("The chastity game: members control the owner's timer. Leave this section out to disable it.");
 
 export type ChastityConfig = z.infer<typeof ChastitySchema>;
+export type LinkCleanerConfig = z.infer<typeof LinkCleanerSchema>;
 
 const AutoKickSchema = z
 	.strictObject({

@@ -33,3 +33,19 @@ export async function findRepost(db: Db, repostId: string): Promise<CleanedMessa
 export async function forgetRepost(db: Db, repostId: string): Promise<void> {
 	await collection(db).deleteOne({ _id: repostId });
 }
+
+/** The last good copy of each rule list, so a restart without internet still has current rules */
+const StoredListSchema = z.object({ _id: z.string(), body: z.string(), fetchedAt: z.date() });
+
+const lists = (db: Db) => db.collection<z.infer<typeof StoredListSchema>>('link_cleaner_lists');
+
+export async function loadStoredLists(db: Db): Promise<Array<{ name: string; body: string; fetchedAt: Date }>> {
+	const docs = await lists(db).find({}).toArray();
+	return docs
+		.map((doc) => StoredListSchema.parse(doc))
+		.map(({ _id, body, fetchedAt }) => ({ name: _id, body, fetchedAt }));
+}
+
+export async function saveList(db: Db, name: string, body: string, now = new Date()): Promise<void> {
+	await lists(db).replaceOne({ _id: name }, { body, fetchedAt: now }, { upsert: true });
+}

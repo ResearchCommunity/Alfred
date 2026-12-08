@@ -68,6 +68,76 @@
                         "type": "string",
                         "pattern": "^\\d{17,20}$"
                     }
+                },
+                "refreshHours": {
+                    "default": 12,
+                    "description": "How often the rule lists are downloaded again",
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                },
+                "lists": {
+                    "default": [
+                        {
+                            "name": "ClearURLs",
+                            "format": "clearurls",
+                            "url": "https://rules2.clearurls.xyz/data.minify.json"
+                        },
+                        {
+                            "name": "AdGuard URL Tracking",
+                            "format": "adblock",
+                            "url": "https://filters.adtidy.org/extension/ublock/filters/17.txt"
+                        },
+                        {
+                            "name": "DandelionSprout Legitimate URL Shortener",
+                            "format": "adblock",
+                            "url": "https://raw.githubusercontent.com/DandelionSprout/adfilt/master/LegitimateURLShortener.txt"
+                        }
+                    ],
+                    "description": "Rule lists, fetched at startup and every refreshHours. Remove one to stop using it.",
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "name": {
+                                "type": "string",
+                                "minLength": 1,
+                                "description": "Shown in logs; also the key the last good copy is stored under"
+                            },
+                            "format": {
+                                "type": "string",
+                                "enum": [
+                                    "clearurls",
+                                    "adblock"
+                                ],
+                                "description": "clearurls: ClearURLs JSON; adblock: $removeparam filter list"
+                            },
+                            "url": {
+                                "type": "string",
+                                "format": "uri"
+                            }
+                        },
+                        "required": [
+                            "name",
+                            "format",
+                            "url"
+                        ],
+                        "additionalProperties": false
+                    }
+                },
+                "aliases": {
+                    "default": {
+                        "fxinstagram.com": "instagram.com"
+                    },
+                    "description": "Mirror domain → original: links to the mirror (and its subdomains) get the original's rules",
+                    "type": "object",
+                    "propertyNames": {
+                        "type": "string",
+                        "pattern": "^(?:[a-z0-9-]+\\.)+[a-z0-9-]+$"
+                    },
+                    "additionalProperties": {
+                        "type": "string",
+                        "pattern": "^(?:[a-z0-9-]+\\.)+[a-z0-9-]+$"
+                    }
                 }
             },
             "additionalProperties": false,

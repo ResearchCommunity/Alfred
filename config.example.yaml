@@ -15,6 +15,16 @@ presence:
 linkCleaner:
     enabled: true
     ignoredChannelIds: []
+    # Rule lists are downloaded at startup and every refreshHours (default 12). Leave `lists` out
+    # for the defaults: ClearURLs, AdGuard URL Tracking, DandelionSprout Legitimate URL Shortener.
+    # To drop one, list the ones to keep, e.g.:
+    #lists:
+    #    - { name: ClearURLs, format: clearurls, url: 'https://rules2.clearurls.xyz/data.minify.json' }
+    #    - { name: AdGuard URL Tracking, format: adblock, url: 'https://filters.adtidy.org/extension/ublock/filters/17.txt' }
+    # Mirror domains that get the original's rules (default: fxinstagram.com → instagram.com)
+    #aliases:
+    #    fxinstagram.com: instagram.com
+    #    ddinstagram.com: instagram.com
 
 nationality:
     # New country roles are created directly below this role (e.g. your verified role)

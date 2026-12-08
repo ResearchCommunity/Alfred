@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { cleanMessageContent } from '../../src/features/link-cleaner/content.ts';
-import { cleanUrl } from '../../src/features/link-cleaner/rules.ts';
+import { parseAdblock } from '../../src/features/link-cleaner/adblock.ts';
+import { bundledProviders, buildRuleSet, cleanUrl, compileClearUrls } from '../../src/features/link-cleaner/rules.ts';
 
 describe('cleanUrl', () => {
 	it.each([
@@ -8,6 +9,12 @@ describe('cleanUrl', () => {
 		['https://www.youtube.com/watch?v=dQw4w9WgXcQ&si=abc&pp=xyz', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'],
 		// the `is` param from the old bot isn't in ClearURLs; covered by our extra rule
 		['https://youtu.be/dQw4w9WgXcQ?is=abc&t=42', 'https://youtu.be/dQw4w9WgXcQ?t=42'],
+		// so is Instagram's `fqnt`
+		[
+			'https://www.instagram.com/reel/Ddx8enHukFg/?fqnt=cXp2aTBrOGsxZDg4',
+			'https://www.instagram.com/reel/Ddx8enHukFg/',
+		],
+		['https://www.instagram.com/p/abc/?igsh=x&fqnt=y', 'https://www.instagram.com/p/abc/'],
 		['https://example.com/article?utm_source=twitter&id=7&fbclid=x', 'https://example.com/article?id=7'],
 		['https://www.amazon.de/dp/B000000000/ref=sr_1_1?tag=affiliate-21&th=1', 'https://www.amazon.de/dp/B000000000'],
 	])('cleans %s', (input, expected) => {
@@ -60,5 +67,32 @@ describe('cleanMessageContent', () => {
 			content: 'hello https://example.com/page',
 			cleaned: 0,
 		});
+	});
+});
+
+describe('rule sets', () => {
+	const ruleSet = buildRuleSet(bundledProviders(), [parseAdblock('||instagram.com^$removeparam=igsi')], {
+		'fxinstagram.com': 'instagram.com',
+	});
+
+	it("gives a mirror domain the original's rules from every source, keeping its own host", () => {
+		expect(cleanUrl('https://www.fxinstagram.com/reel/a/?igsh=1&igsi=2&fqnt=3&x=4', ruleSet)).toBe(
+			'https://www.fxinstagram.com/reel/a/?x=4',
+		);
+		expect(cleanUrl('HTTPS://WWW.FXINSTAGRAM.COM/reel/a/?igsh=1', ruleSet)).toBe(
+			'HTTPS://WWW.FXINSTAGRAM.COM/reel/a/',
+		);
+		expect(cleanUrl('https://notfxinstagram.com/?igsh=1', ruleSet)).toBe('https://notfxinstagram.com/?igsh=1');
+	});
+
+	it('applies adblock rules after ClearURLs', () => {
+		expect(cleanUrl('https://www.instagram.com/p/x/?igsi=1&utm_source=a', ruleSet)).toBe(
+			'https://www.instagram.com/p/x/',
+		);
+	});
+
+	it('rejects something that is not a ClearURLs ruleset', () => {
+		expect(() => compileClearUrls({ nope: 1 })).toThrow('providers');
+		expect(() => compileClearUrls('<html>Error</html>')).toThrow('expected object');
 	});
 });

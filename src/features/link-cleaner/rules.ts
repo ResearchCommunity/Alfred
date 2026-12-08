@@ -1,9 +1,13 @@
 import { z } from 'zod';
+import { type AdblockIndex, type AdblockList, applyAdblock, indexAdblock } from './adblock.ts';
 import clearUrlsData from './data/clearurls.json' with { type: 'json' };
+import { DEFAULT_ALIASES } from './defaults.ts';
+import { removePairs, safeDecode } from './query.ts';
 
 /**
- * Re-implementation of the ClearURLs algorithm for the bundled ruleset.
- * Pure and synchronous, so it can be tested without Discord.
+ * Re-implementation of the ClearURLs algorithm, followed by the adblock `$removeparam` rules
+ * (adblock.ts). Pure and synchronous, so it can be tested without Discord. The rules in use are
+ * one immutable RuleSet, swapped whole when the lists are refreshed (lists.ts).
  */
 
 const ProviderSchema = z.object({
@@ -18,7 +22,7 @@ const ProviderSchema = z.object({
 
 type RawProvider = z.input<typeof ProviderSchema>;
 
-interface Provider {
+export interface Provider {
 	name: string;
 	urlPattern: RegExp;
 	exceptions: RegExp[];
@@ -35,6 +39,11 @@ const EXTRA_PROVIDERS: Record<string, RawProvider> = {
 	'alfred:youtube': {
 		urlPattern: String.raw`^https?:\/\/(?:[a-z0-9-]+\.)*?(youtube\.com|youtu\.be)`,
 		rules: ['is'],
+	},
+	// Instagram's newer share links carry the sharer's ID here, next to ClearURLs' igsh/igshid
+	'alfred:instagram': {
+		urlPattern: String.raw`^https?:\/\/(?:[a-z0-9-]+\.)*?instagram\.com`,
+		rules: ['fqnt'],
 	},
 };
 
@@ -61,68 +70,113 @@ export function compileProviders(providers: Record<string, RawProvider>): Provid
 		.filter((provider) => provider !== null);
 }
 
-const PROVIDERS = compileProviders({ ...clearUrlsData.providers, ...EXTRA_PROVIDERS });
-
-function safeDecode(value: string): string {
-	try {
-		return decodeURIComponent(value);
-	} catch {
-		return value;
-	}
-}
+const ClearUrlsSchema = z.object({ providers: z.record(z.string(), z.unknown()) });
 
 /**
- * Removes `key=value` pairs whose key matches. Works on the raw string rather than
- * URLSearchParams, so everything we keep stays byte-for-byte as the user wrote it.
+ * A downloaded ClearURLs ruleset. Throws if it isn't one at all; a single provider that doesn't
+ * compile is skipped rather than costing the whole list.
  */
-function filterPairs(pairs: string, params: RegExp): string {
-	return pairs
-		.split('&')
-		.filter((pair) => {
-			if (pair === '') return false;
-			const key = pair.split('=', 1)[0] ?? '';
-			return !params.test(key) && !params.test(safeDecode(key));
-		})
-		.join('&');
+export function compileClearUrls(data: unknown): Provider[] {
+	const { providers } = ClearUrlsSchema.parse(data);
+	const compiled: Provider[] = [];
+	for (const [name, raw] of Object.entries(providers)) {
+		try {
+			const provider = compile(name, ProviderSchema.parse(raw));
+			if (provider) compiled.push(provider);
+		} catch {
+			// a provider we can't read; the rest still count
+		}
+	}
+	return compiled;
 }
 
-function removeParams(url: string, params: RegExp): string {
-	const hashIndex = url.indexOf('#');
-	const beforeHash = hashIndex === -1 ? url : url.slice(0, hashIndex);
-	let fragment = hashIndex === -1 ? null : url.slice(hashIndex + 1);
+export interface RuleSet {
+	providers: Provider[];
+	adblock: AdblockIndex;
+	/** Mirror host → original host, lowercase */
+	aliases: Array<[string, string]>;
+}
 
-	const queryIndex = beforeHash.indexOf('?');
-	const base = queryIndex === -1 ? beforeHash : beforeHash.slice(0, queryIndex);
-	const query = queryIndex === -1 ? '' : filterPairs(beforeHash.slice(queryIndex + 1), params);
+const EXTRAS = compileProviders(EXTRA_PROVIDERS);
 
-	// Only treat the fragment as parameters if it looks like `a=b&c=d`. Plain anchors stay untouched.
-	if (fragment?.includes('=')) fragment = filterPairs(fragment, params);
+/** Our own extra providers always come on top of whatever the lists say */
+export function buildRuleSet(clearUrls: Provider[], adblock: AdblockList[], aliases: Record<string, string>): RuleSet {
+	return {
+		providers: [...clearUrls, ...EXTRAS],
+		adblock: indexAdblock(adblock),
+		aliases: Object.entries(aliases).map(([mirror, original]) => [mirror.toLowerCase(), original.toLowerCase()]),
+	};
+}
 
-	return `${base}${query ? `?${query}` : ''}${fragment ? `#${fragment}` : ''}`;
+const BUNDLED_PROVIDERS = compileClearUrls(clearUrlsData);
+
+/** The ClearURLs snapshot that ships with the bot: what's used until (or unless) the lists load */
+export function bundledProviders(): Provider[] {
+	return BUNDLED_PROVIDERS;
+}
+
+export function bundledRuleSet(aliases: Record<string, string> = DEFAULT_ALIASES): RuleSet {
+	return buildRuleSet(BUNDLED_PROVIDERS, [], aliases);
+}
+
+let active = bundledRuleSet();
+
+export function activeRuleSet(): RuleSet {
+	return active;
+}
+
+export function setRuleSet(ruleSet: RuleSet): void {
+	active = ruleSet;
+}
+
+const AUTHORITY = /^([a-z][a-z0-9+.-]*:\/\/)([^/?#]*)/i;
+
+/**
+ * The URL rules are matched against: the same URL, or with a mirror host (fxinstagram.com)
+ * swapped for its original (instagram.com), so the original's rules apply to it.
+ */
+function aliased(url: string, aliases: RuleSet['aliases']): string {
+	if (aliases.length === 0) return url;
+	const match = AUTHORITY.exec(url);
+	if (!match) return url;
+	const [whole, scheme = '', authority = ''] = match;
+	const at = authority.lastIndexOf('@');
+	const userinfo = authority.slice(0, at + 1);
+	const hostPort = authority.slice(at + 1);
+	const port = /:\d*$/.exec(hostPort)?.[0] ?? '';
+	const host = hostPort.slice(0, hostPort.length - port.length).toLowerCase();
+	for (const [mirror, original] of aliases) {
+		if (host !== mirror && !host.endsWith(`.${mirror}`)) continue;
+		const mapped = `${host.slice(0, host.length - mirror.length)}${original}`;
+		return `${scheme}${userinfo}${mapped}${port}${url.slice(whole.length)}`;
+	}
+	return url;
 }
 
 const MAX_REDIRECT_DEPTH = 5;
 
-export function cleanUrl(url: string, providers: Provider[] = PROVIDERS, depth = 0): string {
+export function cleanUrl(url: string, ruleSet: RuleSet = active, depth = 0): string {
 	let result = url;
 
-	for (const provider of providers) {
-		if (!provider.urlPattern.test(result)) continue;
-		if (provider.exceptions.some((exception) => exception.test(result))) continue;
+	for (const provider of ruleSet.providers) {
+		const match = aliased(result, ruleSet.aliases);
+		if (!provider.urlPattern.test(match)) continue;
+		if (provider.exceptions.some((exception) => exception.test(match))) continue;
 
 		// Redirect wrappers (google.com/url?q=…, youtube.com/redirect?q=…): unwrap to the real target
 		for (const redirection of provider.redirections) {
-			const target = redirection.exec(result)?.[1];
+			const target = redirection.exec(match)?.[1];
 			if (target === undefined) continue;
 			const decoded = safeDecode(target);
 			if (/^https?:\/\//i.test(decoded) && depth < MAX_REDIRECT_DEPTH) {
-				return cleanUrl(decoded, providers, depth + 1);
+				return cleanUrl(decoded, ruleSet, depth + 1);
 			}
 		}
 
 		for (const rawRule of provider.rawRules) result = result.replace(rawRule, '');
-		if (provider.params) result = removeParams(result, provider.params);
+		const { params } = provider;
+		if (params) result = removePairs(result, (key) => params.test(key) || params.test(safeDecode(key)), true);
 	}
 
-	return result;
+	return applyAdblock(result, aliased(result, ruleSet.aliases), ruleSet.adblock);
 }
