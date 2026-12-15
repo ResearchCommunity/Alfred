@@ -712,6 +712,36 @@
                     "type": "string",
                     "pattern": "^\\d{17,20}$",
                     "description": "Channel where RC Crate can be played"
+                },
+                "startingBalance": {
+                    "default": 500,
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000000
+                },
+                "dailyAllowance": {
+                    "default": 500,
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000000
+                },
+                "openingCost": {
+                    "default": 50,
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000000
+                },
+                "maxQueuedOpenings": {
+                    "default": 32,
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 64
+                },
+                "queueWaitSeconds": {
+                    "default": 120,
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 120
                 }
             },
             "required": [

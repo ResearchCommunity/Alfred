@@ -4,6 +4,7 @@
 // Modified 2026-12-15: collectible-card data, epic tier and long labels.
 import sharp from 'sharp';
 import type { Roll, Tier, Wheel } from './engine.ts';
+import { RARITY_STYLE as TIER_STYLE } from './rarity-style.ts';
 
 // The wheel spin as a case opening: a strip of outcome cards scrolls past a marker, slows down
 // and stops on the outcome that was already rolled. The strip is drawn once (SVG through sharp);
@@ -30,14 +31,6 @@ export const SPIN_SECONDS = 5;
 const BACKGROUND = '#111214';
 const MARKER_COLOR = '#8b5cf6';
 const FONT = 'DejaVu Sans, sans-serif';
-
-const TIER_STYLE: Record<Tier, { label: string; color: string }> = {
-	common: { label: 'COMMON', color: '#8b98ad' },
-	uncommon: { label: 'UNCOMMON', color: '#4f8cff' },
-	rare: { label: 'RARE', color: '#b45cff' },
-	epic: { label: 'EPIC', color: '#ff6abe' },
-	legendary: { label: '✦ LEGENDARY', color: '#f7d04a' },
-};
 
 const escapeXml = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 /** The short line under a collectible card's name. */

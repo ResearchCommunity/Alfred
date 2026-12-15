@@ -2,7 +2,19 @@
 // Free virtual Research Tokens. No connection to Alfred's other wallets.
 import { drawCase, findCard, type Card } from './engine.ts';
 
-export const RULES = Object.freeze({ startingBalance: 500, dailyAllowance: 500, openingCost: 50 });
+export interface EconomyRules {
+	readonly startingBalance: number;
+	readonly dailyAllowance: number;
+	readonly openingCost: number;
+}
+export const RULES: EconomyRules = Object.freeze({ startingBalance: 500, dailyAllowance: 500, openingCost: 50 });
+export function economyRules(overrides: Partial<EconomyRules> = {}): EconomyRules {
+	const rules = { ...RULES, ...overrides };
+	for (const n of [rules.startingBalance, rules.dailyAllowance, rules.openingCost])
+		if (!Number.isSafeInteger(n) || n < 0 || n > 1_000_000) throw Error('Invalid economy rules');
+	if (rules.openingCost === 0) throw Error('Opening cost must be positive');
+	return Object.freeze(rules);
+}
 export const RECEIPT_WINDOW_MS = 24 * 60 * 60 * 1000;
 const FUTURE_TOLERANCE_MS = 5 * 60 * 1000;
 const MAX_RECEIPTS = 512;
@@ -57,12 +69,12 @@ function checked(value: number): number {
 	if (!Number.isSafeInteger(value) || value < 0) throw new EconomyError('overflow', 'Invalid economy integer');
 	return value;
 }
-function initial(id: string, day: string): PlayerState {
+function initial(id: string, day: string, rules: EconomyRules): PlayerState {
 	return {
 		_id: id,
 		schemaVersion: 1,
 		version: 0,
-		balance: RULES.startingBalance,
+		balance: rules.startingBalance,
 		copies: {},
 		lastClaimDay: day,
 		receipts: [],
@@ -117,10 +129,17 @@ export class CaseEconomy {
 	private readonly store: Store;
 	private readonly clock: () => number;
 	private readonly draw: () => Card;
-	constructor(store: Store, clock: () => number = Date.now, draw: () => Card = drawCase) {
+	private readonly rules: EconomyRules;
+	constructor(
+		store: Store,
+		clock: () => number = Date.now,
+		draw: () => Card = drawCase,
+		rules: Partial<EconomyRules> = {},
+	) {
 		this.store = store;
 		this.clock = clock;
 		this.draw = draw;
+		this.rules = economyRules(rules);
 	}
 
 	async view(player: Player) {
@@ -128,7 +147,7 @@ export class CaseEconomy {
 		const day = today(this.clock());
 		let s = await this.store.load(id);
 		if (!s) {
-			const created = initial(id, day);
+			const created = initial(id, day, this.rules);
 			s = (await this.store.commit(created, null)) ? created : await this.store.load(id);
 			if (!s) throw new EconomyError('busy', 'Player initialization raced; retry');
 		}
@@ -136,7 +155,7 @@ export class CaseEconomy {
 		return {
 			balance: s.balance,
 			dailyAvailable: canClaim(s.lastClaimDay, day),
-			affordableOpenings: Math.floor(s.balance / RULES.openingCost),
+			affordableOpenings: Math.floor(s.balance / this.rules.openingCost),
 			distinct: Object.keys(s.copies).length,
 			total: Object.values(s.copies).reduce((a, b) => checked(a + b), 0),
 			copies: { ...s.copies },
@@ -157,7 +176,7 @@ export class CaseEconomy {
 			// oxlint-disable-next-line no-await-in-loop -- each CAS retry must read the latest committed version
 			const loaded = await this.store.load(id);
 			const day = today(now);
-			const s = loaded ?? initial(id, day);
+			const s = loaded ?? initial(id, day, this.rules);
 			assertState(s, id);
 			const existing = s.receipts.find((r) => r.requestId === requestId);
 			if (existing) {
@@ -175,12 +194,12 @@ export class CaseEconomy {
 				if (!canClaim(s.lastClaimDay, day))
 					result = { kind: 'daily', ok: false, reason: 'already-claimed', balance: s.balance };
 				else {
-					next.balance = checked(s.balance + RULES.dailyAllowance);
+					next.balance = checked(s.balance + this.rules.dailyAllowance);
 					next.lastClaimDay = day;
-					result = { kind: 'daily', ok: true, granted: RULES.dailyAllowance, balance: next.balance };
+					result = { kind: 'daily', ok: true, granted: this.rules.dailyAllowance, balance: next.balance };
 				}
 			} else {
-				const cost = RULES.openingCost;
+				const cost = this.rules.openingCost;
 				if (s.balance < cost)
 					result = { kind: 'open', ok: false, reason: 'insufficient-tokens', balance: s.balance };
 				else {
