@@ -704,6 +704,21 @@
             "additionalProperties": false,
             "description": "The chastity game: members control the owner's timer. Leave this section out to disable it."
         },
+        "rcCrate": {
+            "description": "Free collectible card game. Omit to disable.",
+            "type": "object",
+            "properties": {
+                "channelId": {
+                    "type": "string",
+                    "pattern": "^\\d{17,20}$",
+                    "description": "Channel where RC Crate can be played"
+                }
+            },
+            "required": [
+                "channelId"
+            ],
+            "additionalProperties": false
+        },
         "autoKick": {
             "type": "object",
             "properties": {

@@ -248,6 +248,10 @@ export const ConfigSchema = z.strictObject({
 	tickets: TicketsSchema.optional(),
 	onboarding: OnboardingSchema.optional(),
 	chastity: ChastitySchema.optional(),
+	rcCrate: z
+		.strictObject({ channelId: Snowflake.describe('Channel where RC Crate can be played') })
+		.optional()
+		.describe('Free collectible card game. Omit to disable.'),
 	autoKick: AutoKickSchema.optional(),
 });
 
