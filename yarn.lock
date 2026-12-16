@@ -1499,6 +1499,7 @@ __metadata:
     discord.js: "npm:^14.28.1"
     hono: "npm:^4.13.18"
     mongodb: "npm:^7.9.0"
+    openchemlib: "npm:^9.26.0"
     oxfmt: "npm:^0.78.0"
     oxlint: "npm:^1.93.0"
     oxlint-tsgolint: "npm:^7.0.2007"
@@ -2773,6 +2774,13 @@ __metadata:
   dependencies:
     wrappy: "npm:1"
   checksum: 10c0/5d48aca287dfefabd756621c5dfce5c91a549a93e9fdb7b8246bc4c4790aa2ec17b34a260530474635147aeb631a2dcc8b32c613df0675f96041cbb8244517d0
+  languageName: node
+  linkType: hard
+
+"openchemlib@npm:^9.26.0":
+  version: 9.26.0
+  resolution: "openchemlib@npm:9.26.0"
+  checksum: 10c0/a18e0c08ed5672a2e5ef20e46d1525fc4395c413aaa5b8c10a6afe6517bc8d3db9d439356d2dee5529e11c929e3d2e71fe93b6c931eadf535554c448b1caf831
   languageName: node
   linkType: hard
 
