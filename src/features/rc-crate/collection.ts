@@ -1,37 +1,67 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Read-only collection queries, shared with the native command.
-import { CARDS, TIERS, type Tier } from './engine.ts';
+// Read-only collection queries behind /case collection: the overview and the binder pages.
+import { CARDS, TIERS, type Card, type Tier } from './engine.ts';
 
-export const PAGE_SIZE = 12;
-export const FAMILIES = Object.freeze([...new Set(CARDS.map((c) => c.set))]);
-export type CollectionFilter = { family?: string; tier?: Tier; scope?: 'owned' | 'missing' | 'all'; page?: number };
+export const COLUMNS = 3;
+export const ROWS = 3;
+/** Slots on one binder page */
+export const PAGE_SLOTS = COLUMNS * ROWS;
 
-export function collectionPage(copies: Readonly<Record<string, number>>, filter: CollectionFilter = {}) {
-	const scope = filter.scope ?? 'owned';
-	if (!['owned', 'missing', 'all'].includes(scope)) throw Error('Invalid collection scope');
-	if (filter.family !== undefined && !FAMILIES.includes(filter.family)) throw Error('Invalid collection family');
-	if (filter.tier !== undefined && !TIERS.includes(filter.tier)) throw Error('Invalid collection rarity');
-	const pool = CARDS.filter(
-		(c) => (!filter.family || c.set === filter.family) && (!filter.tier || c.tier === filter.tier),
-	);
-	const owned = pool.filter((c) => (copies[c.id] ?? 0) > 0);
-	const items = pool
-		.filter((c) => scope === 'all' || (copies[c.id] ?? 0) > 0 === (scope === 'owned'))
-		.toSorted((a, b) => a.name.localeCompare(b.name, 'en') || a.id - b.id);
-	const pages = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
-	const requested = filter.page ?? 1;
-	if (!Number.isSafeInteger(requested) || requested < 1) throw Error('Invalid collection page');
-	const page = Math.min(requested, pages);
-	return {
-		scope,
-		page,
-		pages,
-		total: items.length,
-		owned: owned.length,
+export const FAMILIES: readonly string[] = Object.freeze([...new Set(CARDS.map((card) => card.set))]);
+
+type Copies = Readonly<Record<string, number>>;
+const copiesOf = (copies: Copies, card: Card) => copies[card.id] ?? 0;
+
+export interface Progress {
+	owned: number;
+	possible: number;
+}
+
+export interface Overview extends Progress {
+	/** Every copy held, duplicates included */
+	copies: number;
+	families: Array<Progress & { name: string }>;
+	tiers: Array<Progress & { tier: Tier }>;
+}
+
+export function overview(copies: Copies): Overview {
+	const progress = (pool: readonly Card[]): Progress => ({
+		owned: pool.filter((card) => copiesOf(copies, card) > 0).length,
 		possible: pool.length,
-		copies: owned.reduce((sum, c) => sum + (copies[c.id] ?? 0), 0),
-		items: items
-			.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
-			.map((card) => ({ card, copies: copies[card.id] ?? 0 })),
+	});
+	return {
+		...progress(CARDS),
+		copies: CARDS.reduce((sum, card) => sum + copiesOf(copies, card), 0),
+		families: FAMILIES.map((name) => Object.assign(progress(CARDS.filter((card) => card.set === name)), { name })),
+		tiers: TIERS.map((tier) => Object.assign(progress(CARDS.filter((card) => card.tier === tier)), { tier })),
+	};
+}
+
+export interface BinderPage extends Progress {
+	family: string;
+	familyIndex: number;
+	page: number;
+	pages: number;
+	/** In collector-number order; `copies` is 0 for a card that isn't collected yet */
+	slots: Array<{ card: Card; copies: number }>;
+}
+
+/** One page of a family's binder. An out-of-range page is clamped rather than rejected */
+export function binderPage(copies: Copies, familyIndex: number, page: number): BinderPage {
+	const family = FAMILIES[familyIndex];
+	if (family === undefined) throw new RangeError('Unknown family');
+	const pool = CARDS.filter((card) => card.set === family).toSorted((a, b) => a.id - b.id);
+	const pages = Math.max(1, Math.ceil(pool.length / PAGE_SLOTS));
+	const current = Math.min(Math.max(1, Math.trunc(page) || 1), pages);
+	return {
+		family,
+		familyIndex,
+		page: current,
+		pages,
+		owned: pool.filter((card) => copiesOf(copies, card) > 0).length,
+		possible: pool.length,
+		slots: pool
+			.slice((current - 1) * PAGE_SLOTS, current * PAGE_SLOTS)
+			.map((card) => ({ card, copies: copiesOf(copies, card) })),
 	};
 }

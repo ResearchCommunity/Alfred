@@ -17,8 +17,8 @@ import {
 import { setTimeout } from 'node:timers/promises';
 import { CaseEconomy, economyRules } from '../economy.ts';
 import { DocumentPlayerStore } from '../economy-repository.ts';
-import { CARDS, TIERS } from '../engine.ts';
-import { collectionPage, FAMILIES, PAGE_SIZE } from '../collection.ts';
+import { CARDS } from '../engine.ts';
+import { overviewPost } from '../collection-view.ts';
 import { OpeningQueue } from '../opening-queue.ts';
 import { rarityAccent } from '../rarity-style.ts';
 import { PlaySession } from '../play-session.ts';
@@ -70,38 +70,7 @@ export class CaseCommand extends Command {
 					s.setName('odds').setDescription('See exact rarity probabilities and opening rules'),
 				)
 				.addSubcommand((s) =>
-					s
-						.setName('collection')
-						.setDescription('Browse your collected cards')
-						.addIntegerOption((o) =>
-							o
-								.setName('page')
-								.setDescription('Collection page')
-								.setMinValue(1)
-								.setMaxValue(Math.ceil(CARDS.length / PAGE_SIZE)),
-						)
-						.addStringOption((o) =>
-							o
-								.setName('family')
-								.setDescription('Filter by family')
-								.addChoices(...FAMILIES.map((family) => ({ name: family, value: family }))),
-						)
-						.addStringOption((o) =>
-							o
-								.setName('rarity')
-								.setDescription('Filter by rarity')
-								.addChoices(...TIERS.map((tier) => ({ name: title(tier), value: tier }))),
-						)
-						.addStringOption((o) =>
-							o
-								.setName('scope')
-								.setDescription('Owned, missing or complete catalogue')
-								.addChoices(
-									{ name: 'Owned', value: 'owned' },
-									{ name: 'Missing', value: 'missing' },
-									{ name: 'All', value: 'all' },
-								),
-						),
+					s.setName('collection').setDescription('Browse your collection, family by family'),
 				),
 		);
 	}
@@ -203,51 +172,7 @@ export class CaseCommand extends Command {
 					});
 					return;
 				}
-				const family = interaction.options.getString('family') ?? undefined;
-				const rawTier = interaction.options.getString('rarity');
-				const tier = TIERS.find((value) => value === rawTier);
-				const rawScope = interaction.options.getString('scope');
-				const scope = (['owned', 'missing', 'all'] as const).find((value) => value === rawScope);
-				if ((rawTier !== null && !tier) || (rawScope !== null && !scope))
-					throw Error('Invalid collection filter');
-				const result = collectionPage(view.copies, {
-					family,
-					tier,
-					scope,
-					page: interaction.options.getInteger('page') ?? 1,
-				});
-				const filters = [family && escapeMarkdown(family), tier && title(tier), title(result.scope)]
-					.filter(Boolean)
-					.join(' · ');
-				const lines = result.items.map(
-					({ card, copies }) =>
-						'\x60' +
-						String(card.id + 1).padStart(3, '0') +
-						'\x60 **' +
-						escapeMarkdown(card.name) +
-						'** · ' +
-						title(card.tier) +
-						' · ' +
-						(copies ? '×' + copies : 'Not collected'),
-				);
-				await interaction.editReply({
-					embeds: [
-						embed(
-							'Collection · ' + result.owned + ' / ' + result.possible,
-							filters +
-								'\n' +
-								result.copies +
-								' copies in selection · ' +
-								result.total +
-								' matching cards\n\n' +
-								(lines.join('\n') || 'No cards match this selection.') +
-								'\n\nPage ' +
-								result.page +
-								' / ' +
-								result.pages,
-						),
-					],
-				});
+				await interaction.editReply(overviewPost(view.copies));
 				return;
 			}
 			if (sub !== 'open') throw Error('Unknown RC Crate command');

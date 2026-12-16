@@ -9,7 +9,7 @@ import { renderStructure } from './structure.ts';
 const escapeXml = (s: string) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
 // Family accents are independent from game rarity.
-type Theme = { ink: string; paper: string };
+export type Theme = { ink: string; paper: string };
 const THEMES: Record<string, Theme> = {
 	Pyros: { ink: '#e7aa7a', paper: '#291c22' },
 	Tryptamines: { ink: '#a8d1c7', paper: '#132d35' },
@@ -25,6 +25,7 @@ const THEMES: Record<string, Theme> = {
 	Classics: { ink: '#ddc5a9', paper: '#3a302a' },
 };
 const fallback: Theme = { ink: '#c3cdd5', paper: '#1e2833' };
+export const familyTheme = (set: string): Theme => THEMES[set] ?? fallback;
 
 /** Frame gradient stops per rarity: light edge, base colour, dark edge */
 const FRAMES: Record<Tier, readonly [string, string, string]> = {
@@ -59,7 +60,7 @@ function nameSize(name: string): number {
 }
 
 export function rewardSvg(card: Card): string {
-	const theme = THEMES[card.set] ?? fallback;
+	const theme = familyTheme(card.set);
 	const rarity = RARITY_STYLE[card.tier];
 	const [light, base, dark] = FRAMES[card.tier];
 	const holo = card.tier === 'epic' || card.tier === 'legendary';
