@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Free virtual Research Tokens. No connection to Alfred's other wallets.
-import { drawCase, findCard, type Card } from './engine.ts';
+import { randomInt } from 'node:crypto';
+import { CARDS, drawCase, findCard, TIERS, type Card, type Tier } from './engine.ts';
 
 export interface EconomyRules {
 	readonly startingBalance: number;
@@ -15,6 +16,22 @@ export function economyRules(overrides: Partial<EconomyRules> = {}): EconomyRule
 	if (rules.openingCost === 0) throw Error('Opening cost must be positive');
 	return Object.freeze(rules);
 }
+/** Dust a duplicate leaves behind, by its rarity */
+export const DUST_VALUE: Readonly<Record<Tier, number>> = Object.freeze({
+	common: 1,
+	uncommon: 2,
+	rare: 5,
+	epic: 12,
+	legendary: 50,
+});
+/** Dust that crafts a guaranteed new card of a rarity */
+export const CRAFT_COST: Readonly<Record<Tier, number>> = Object.freeze({
+	common: 50,
+	uncommon: 100,
+	rare: 250,
+	epic: 600,
+	legendary: 1500,
+});
 export const RECEIPT_WINDOW_MS = 24 * 60 * 60 * 1000;
 const FUTURE_TOLERANCE_MS = 5 * 60 * 1000;
 const MAX_RECEIPTS = 512;
@@ -22,12 +39,30 @@ const MAX_ATTEMPTS = 32;
 const DISCORD_EPOCH = 1420070400000n;
 
 export type Player = { guildId: string; userId: string };
-export type Action = 'daily' | 'open';
+export type Action = 'daily' | 'open' | 'craft';
 export type Result =
 	| { kind: 'daily'; ok: true; granted: number; balance: number }
 	| { kind: 'daily'; ok: false; reason: 'already-claimed'; balance: number }
-	| { kind: 'open'; ok: true; card: Card; cost: number; copies: number; balance: number }
-	| { kind: 'open'; ok: false; reason: 'insufficient-tokens'; balance: number };
+	| {
+			kind: 'open';
+			ok: true;
+			card: Card;
+			cost: number;
+			copies: number;
+			balance: number;
+			dustGained: number;
+			dust: number;
+	  }
+	| { kind: 'open'; ok: false; reason: 'insufficient-tokens'; balance: number }
+	| { kind: 'craft'; ok: true; card: Card; cost: number; dust: number }
+	| {
+			kind: 'craft';
+			ok: false;
+			reason: 'insufficient-dust' | 'tier-complete';
+			tier: Tier;
+			cost: number;
+			dust: number;
+	  };
 export type Receipt = { requestId: string; result: Result };
 export interface PlayerState {
 	_id: string;
@@ -35,6 +70,8 @@ export interface PlayerState {
 	version: number;
 	balance: number;
 	copies: Record<string, number>;
+	/** Absent on players saved before crafting existed, which means none */
+	dust?: number;
 	lastClaimDay: string;
 	receipts: Receipt[];
 }
@@ -94,6 +131,7 @@ function assertState(s: PlayerState, id: string): void {
 		s.version < 0 ||
 		!Number.isSafeInteger(s.balance) ||
 		s.balance < 0 ||
+		(s.dust !== undefined && (!Number.isSafeInteger(s.dust) || s.dust < 0)) ||
 		!s.copies ||
 		typeof s.copies !== 'object' ||
 		Array.isArray(s.copies) ||
@@ -115,7 +153,7 @@ function assertState(s: PlayerState, id: string): void {
 	const ids = new Set<string>();
 	for (const receipt of s.receipts) {
 		interactionTime(receipt.requestId);
-		if (ids.has(receipt.requestId) || !receipt.result || !['daily', 'open'].includes(receipt.result.kind))
+		if (ids.has(receipt.requestId) || !receipt.result || !['daily', 'open', 'craft'].includes(receipt.result.kind))
 			throw new EconomyError('invalid-state', 'Invalid interaction receipt');
 		ids.add(receipt.requestId);
 	}
@@ -157,17 +195,23 @@ export class CaseEconomy {
 			dailyAvailable: canClaim(s.lastClaimDay, day),
 			affordableOpenings: Math.floor(s.balance / this.rules.openingCost),
 			distinct: Object.keys(s.copies).length,
+			dust: s.dust ?? 0,
 			total: Object.values(s.copies).reduce((a, b) => checked(a + b), 0),
 			copies: { ...s.copies },
 		};
 	}
 
-	async act(player: Player, requestId: string, action: Action): Promise<ActionReply> {
+	/** `tier` is required for a craft and ignored otherwise */
+	async act(player: Player, requestId: string, action: Action, tier?: Tier): Promise<ActionReply> {
 		const id = playerKey(player);
-		if (action !== 'daily' && action !== 'open') throw new EconomyError('request-conflict', 'Unknown action');
+		if (action !== 'daily' && action !== 'open' && action !== 'craft')
+			throw new EconomyError('request-conflict', 'Unknown action');
+		if (action === 'craft' && (tier === undefined || !TIERS.includes(tier)))
+			throw new EconomyError('request-conflict', 'Crafting needs a rarity');
 		const issued = interactionTime(requestId);
 		// Keep the selected winner fixed throughout CAS retries. Never render in this loop.
 		let winner: Card | undefined;
+		let crafted: Card | undefined;
 		for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
 			const now = this.clock();
 			if (issued <= now - RECEIPT_WINDOW_MS) throw new EconomyError('expired', 'Interaction is too old');
@@ -198,6 +242,21 @@ export class CaseEconomy {
 					next.lastClaimDay = day;
 					result = { kind: 'daily', ok: true, granted: this.rules.dailyAllowance, balance: next.balance };
 				}
+			} else if (action === 'craft' && tier !== undefined) {
+				const cost = CRAFT_COST[tier];
+				const dust = s.dust ?? 0;
+				const missing = CARDS.filter((card) => card.tier === tier && !s.copies[String(card.id)]);
+				if (missing.length === 0)
+					result = { kind: 'craft', ok: false, reason: 'tier-complete', tier, cost, dust };
+				else if (dust < cost)
+					result = { kind: 'craft', ok: false, reason: 'insufficient-dust', tier, cost, dust };
+				else {
+					// A retry may find that a concurrent opening already delivered the chosen card
+					if (!crafted || s.copies[String(crafted.id)]) crafted = missing[randomInt(missing.length)]!;
+					next.dust = checked(dust - cost);
+					next.copies[String(crafted.id)] = 1;
+					result = { kind: 'craft', ok: true, card: crafted, cost, dust: next.dust };
+				}
 			} else {
 				const cost = this.rules.openingCost;
 				if (s.balance < cost)
@@ -213,7 +272,18 @@ export class CaseEconomy {
 					next.balance = checked(s.balance - cost);
 					const copies = checked((s.copies[String(winner.id)] ?? 0) + 1);
 					next.copies[String(winner.id)] = copies;
-					result = { kind: 'open', ok: true, card: winner, cost, copies, balance: next.balance };
+					const dustGained = copies > 1 ? DUST_VALUE[winner.tier] : 0;
+					next.dust = checked((s.dust ?? 0) + dustGained);
+					result = {
+						kind: 'open',
+						ok: true,
+						card: winner,
+						cost,
+						copies,
+						balance: next.balance,
+						dustGained,
+						dust: next.dust,
+					};
 				}
 			}
 			next.receipts.push({ requestId, result });

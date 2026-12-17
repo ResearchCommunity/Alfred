@@ -95,7 +95,7 @@ const post = (container: ContainerBuilder, files: AttachmentBuilder[] = []) => (
 
 // --- Overview ------------------------------------------------------------------------------------
 
-export function overviewPost(copies: Copies) {
+export function overviewPost(copies: Copies, dust = 0) {
 	const view = overview(copies);
 	const nameWidth = Math.max(...view.families.map((family) => family.name.length));
 	const row = (name: string, progress: Progress, width: number) =>
@@ -105,7 +105,7 @@ export function overviewPost(copies: Copies) {
 		.addTextDisplayComponents(
 			text(
 				`## Your collection\n\`${bar(view, 16)}\` **${view.owned} / ${view.possible}** cards · ${percent(view)}%\n` +
-					`${view.copies} copies · ${view.copies - view.owned} duplicates` +
+					`${view.copies} copies · ${view.copies - view.owned} duplicates · ${dust} dust` +
 					(view.owned === 0 ? '\nNothing collected yet. Open a crate with `/case open`.' : ''),
 			),
 		)

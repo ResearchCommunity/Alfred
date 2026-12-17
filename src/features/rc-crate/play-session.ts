@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Transport-independent command boundary. The renderer never chooses the outcome.
 import type { CaseEconomy, Player, ActionReply } from './economy.ts';
-import { DEFAULT_WHEEL, type Card } from './engine.ts';
+import { DEFAULT_WHEEL, type Card, type Tier } from './engine.ts';
 import type { RenderedSpin } from './spin-animation.ts';
 
 export type Render = (card: Card) => Promise<RenderedSpin>;
@@ -25,6 +25,9 @@ export class PlaySession {
 	}
 	daily(player: Player, requestId: string) {
 		return this.economy.act(player, requestId, 'daily');
+	}
+	craft(player: Player, requestId: string, tier: Tier) {
+		return this.economy.act(player, requestId, 'craft', tier);
 	}
 	odds() {
 		const total = DEFAULT_WHEEL.reduce((sum, t) => sum + t.weight, 0);

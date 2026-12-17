@@ -40,9 +40,11 @@ export class CaseCollectionHandler extends InteractionHandler {
 					openingCost: cfg.openingCost,
 				}),
 			);
-			const { copies } = await economy.view({ guildId: interaction.guildId, userId: interaction.user.id });
+			const { copies, dust } = await economy.view({ guildId: interaction.guildId, userId: interaction.user.id });
 			await interaction.editReply(
-				action?.view === 'binder' ? await binderPost(copies, action.family, action.page) : overviewPost(copies),
+				action?.view === 'binder'
+					? await binderPost(copies, action.family, action.page)
+					: overviewPost(copies, dust),
 			);
 		} catch (error) {
 			pino.warn({ err: error }, 'RC Crate collection navigation failed');
