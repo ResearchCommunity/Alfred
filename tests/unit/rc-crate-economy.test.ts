@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-	CaseEconomy,
+	CrateEconomy,
 	CRAFT_COST,
 	DUST_VALUE,
 	type PlayerState,
@@ -40,7 +40,7 @@ function seeded(store: MemoryStore, state: Partial<PlayerState>) {
 		...state,
 	});
 }
-const economy = (store: Store, draw: () => Card = () => CARDS[0]!) => new CaseEconomy(store, () => NOW, draw);
+const economy = (store: Store, draw: () => Card = () => CARDS[0]!) => new CrateEconomy(store, () => NOW, draw);
 
 describe('RC Crate dust', () => {
 	it('leaves dust behind for duplicates only, by rarity', async () => {

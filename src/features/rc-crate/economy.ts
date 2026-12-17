@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Free virtual Research Tokens. No connection to Alfred's other wallets.
+// Free tokens, dust and cards. No connection to Alfred's other wallets.
 import { randomInt } from 'node:crypto';
-import { CARDS, drawCase, findCard, TIERS, type Card, type Tier } from './engine.ts';
+import { CARDS, drawCrate, findCard, TIERS, type Card, type Tier } from './engine.ts';
 
 export interface EconomyRules {
 	readonly startingBalance: number;
@@ -163,7 +163,7 @@ function assertState(s: PlayerState, id: string): void {
  * The same interaction ID returns its original result, even after a process restart.
  * A successful commit changes balance, inventory, daily markers and receipt together.
  */
-export class CaseEconomy {
+export class CrateEconomy {
 	private readonly store: Store;
 	private readonly clock: () => number;
 	private readonly draw: () => Card;
@@ -171,7 +171,7 @@ export class CaseEconomy {
 	constructor(
 		store: Store,
 		clock: () => number = Date.now,
-		draw: () => Card = drawCase,
+		draw: () => Card = drawCrate,
 		rules: Partial<EconomyRules> = {},
 	) {
 		this.store = store;

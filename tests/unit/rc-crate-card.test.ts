@@ -45,9 +45,9 @@ describe('RC Crate reward card', () => {
 	});
 
 	it('escapes names and families, and still draws a card that has no structure', () => {
-		const svg = rewardSvg({ id: 999_999, name: 'A & <B>', set: 'Amphetamines & related', tier: 'epic', weight: 1 });
+		const svg = rewardSvg({ id: 999_999, name: 'A & <B>', set: 'Odds & <ends>', tier: 'epic', weight: 1 });
 		expect(svg).toContain('A &amp; &lt;B&gt;');
-		expect(svg).toContain('Amphetamines &amp; related');
+		expect(svg).toContain('Odds &amp; &lt;ends&gt;');
 		expect(svg).not.toContain('g/mol');
 	});
 });

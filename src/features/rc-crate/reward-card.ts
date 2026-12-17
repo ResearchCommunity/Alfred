@@ -18,7 +18,7 @@ const THEMES: Record<string, Theme> = {
 	Dissociatives: { ink: '#98cddd', paper: '#102d3a' },
 	Phenethylamines: { ink: '#ead1a0', paper: '#343127' },
 	Lysergamides: { ink: '#d0b1e6', paper: '#2a2344' },
-	'Amphetamines & related': { ink: '#c4d9ef', paper: '#172d46' },
+	Amphetamines: { ink: '#c4d9ef', paper: '#172d46' },
 	Benzodiazepines: { ink: '#b8cdb5', paper: '#233931' },
 	Stimulants: { ink: '#e4ce8d', paper: '#343023' },
 	Cannabinoids: { ink: '#b8cf99', paper: '#203b2e' },
@@ -188,7 +188,7 @@ export async function renderRewardCard(card: Card): Promise<RenderedSpin['result
 	return { name: 'card.webp', data: await renderGlint(still, card) };
 }
 
-export async function renderCaseOpening(card: Card): Promise<RenderedSpin> {
+export async function renderCrateOpening(card: Card): Promise<RenderedSpin> {
 	const spin = await renderSpin(DEFAULT_WHEEL, card);
 	try {
 		return { ...spin, result: await renderRewardCard(card) };

@@ -3,7 +3,7 @@
 import { MongoServerError, type Db } from 'mongodb';
 import type { PlayerState, Store } from './economy.ts';
 
-export const COLLECTION = 'research_case_players';
+export const COLLECTION = 'rc_crate_players';
 export class DocumentPlayerStore implements Store {
 	private readonly db: Db;
 	constructor(db: Db) {

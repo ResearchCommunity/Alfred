@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Transport-independent command boundary. The renderer never chooses the outcome.
-import type { CaseEconomy, Player, ActionReply } from './economy.ts';
+import type { CrateEconomy, Player, ActionReply } from './economy.ts';
 import { DEFAULT_WHEEL, type Card, type Tier } from './engine.ts';
 import type { RenderedSpin } from './spin-animation.ts';
 
@@ -11,11 +11,11 @@ export interface OpeningReply {
 	presentation: 'animation' | 'recorded-result' | 'text-fallback' | 'denied';
 }
 export class PlaySession {
-	private readonly economy: CaseEconomy;
+	private readonly economy: CrateEconomy;
 	private readonly render: Render;
 	private readonly onRenderError: (error: unknown) => void;
 
-	constructor(economy: CaseEconomy, render: Render, onRenderError: (error: unknown) => void = () => {}) {
+	constructor(economy: CrateEconomy, render: Render, onRenderError: (error: unknown) => void = () => {}) {
 		this.economy = economy;
 		this.render = render;
 		this.onRenderError = onRenderError;

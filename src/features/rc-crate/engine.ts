@@ -42,7 +42,7 @@ const bins = DEFAULT_WHEEL.map((t) => t.outcomes);
 /** Server-selected outcome. Use crypto.randomInt in production; inject integers for deterministic tests.
  * No rendering, I/O, wallet, inventory, or Discord state is touched by the draw.
  */
-export function drawCase(pick: (max: number) => number = (max) => randomInt(max)): Card {
+export function drawCrate(pick: (max: number) => number = (max) => randomInt(max)): Card {
 	return drawFromBins<Card>(bins, pick);
 }
 export function findCard(id: number): Card | undefined {

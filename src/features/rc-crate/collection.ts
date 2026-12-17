@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Read-only collection queries behind /case collection: the overview and the binder pages.
+// Read-only collection queries behind /crate collection: the overview and the binder pages.
 import { CARDS, TIERS, type Card, type Tier } from './engine.ts';
 
 export const COLUMNS = 3;

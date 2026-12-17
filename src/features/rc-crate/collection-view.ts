@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// The messages of /case collection: an overview, and binder pages one family at a time.
+// The messages of /crate collection: an overview, and binder pages one family at a time.
 import {
 	ActionRowBuilder,
 	AttachmentBuilder,
@@ -106,7 +106,7 @@ export function overviewPost(copies: Copies, dust = 0) {
 			text(
 				`## Your collection\n\`${bar(view, 16)}\` **${view.owned} / ${view.possible}** cards · ${percent(view)}%\n` +
 					`${view.copies} copies · ${view.copies - view.owned} duplicates · ${dust} dust` +
-					(view.owned === 0 ? '\nNothing collected yet. Open a crate with `/case open`.' : ''),
+					(view.owned === 0 ? '\nNothing collected yet. Open a crate with `/crate open`.' : ''),
 			),
 		)
 		.addSeparatorComponents(new SeparatorBuilder())
@@ -160,7 +160,9 @@ export async function binderPost(copies: Copies, familyIndex: number, page: numb
 				new MediaGalleryItemBuilder().setURL('attachment://binder.png').setDescription(alt),
 			),
 		)
-		.addTextDisplayComponents(text("-# Dashed slots are cards you haven't pulled yet. ×N marks duplicates."))
+		.addTextDisplayComponents(
+			text("-# Dashed slots are cards you don't have yet. ×N shows how many copies you have."),
+		)
 		.addActionRowComponents(navigation)
 		.addActionRowComponents(familyMenu('Switch family…'));
 	return post(container, [image]);

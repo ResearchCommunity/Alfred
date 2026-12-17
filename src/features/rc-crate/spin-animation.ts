@@ -6,7 +6,7 @@ import sharp from 'sharp';
 import type { Roll, Tier, Wheel } from './engine.ts';
 import { RARITY_STYLE as TIER_STYLE } from './rarity-style.ts';
 
-// The wheel spin as a case opening: a strip of outcome cards scrolls past a marker, slows down
+// The wheel spin as a crate opening: a strip of outcome cards scrolls past a marker, slows down
 // and stops on the outcome that was already rolled. The strip is drawn once (SVG through sharp);
 // every frame is a crop of it, so rendering a spin takes about a second.
 
@@ -33,8 +33,6 @@ const MARKER_COLOR = '#8b5cf6';
 const FONT = 'DejaVu Sans, sans-serif';
 
 const escapeXml = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-/** The short line under a collectible card's name. */
-const cardAmount = (outcome: Outcome) => (outcome.set === 'Amphetamines & related' ? 'Amphetamines' : outcome.set);
 
 function cardSvg(card: Card, x: number, landed: boolean): string {
 	const { label, color } = TIER_STYLE[card.tier];
@@ -45,7 +43,7 @@ function cardSvg(card: Card, x: number, landed: boolean): string {
 		<rect x="0.5" y="0.5" width="${CARD_W - 1}" height="${CARD_H - 1}" rx="10" fill="none" stroke="${color}" stroke-opacity="${landed ? 1 : 0.35}" stroke-width="${landed ? 3 : 1}"/>
 		<text x="${CARD_W / 2}" y="30" text-anchor="middle" font-family="${FONT}" font-weight="bold" font-size="10" letter-spacing="1.5" fill="${color}">${escapeXml(label)}</text>
 		<text x="${CARD_W / 2}" y="${CARD_H / 2 + 8}" text-anchor="middle" font-family="${FONT}" font-weight="bold" font-size="${nameSize}" fill="#f2f3f5">${escapeXml(card.outcome.name)}</text>
-		<text x="${CARD_W / 2}" y="${CARD_H / 2 + 30}" text-anchor="middle" font-family="${FONT}" font-size="11.5" fill="#b5bac1">${escapeXml(cardAmount(card.outcome))}</text>
+		<text x="${CARD_W / 2}" y="${CARD_H / 2 + 30}" text-anchor="middle" font-family="${FONT}" font-size="11.5" fill="#b5bac1">${escapeXml(card.outcome.set)}</text>
 		<rect x="14" y="${CARD_H - 9}" width="${CARD_W - 28}" height="4" rx="2" fill="${color}"/>
 	</g>`;
 }

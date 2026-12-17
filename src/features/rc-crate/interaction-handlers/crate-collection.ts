@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { ApplyOptions } from '@sapphire/decorators';
 import { InteractionHandler, InteractionHandlerTypes } from '@sapphire/framework';
-import { type ButtonInteraction, MessageFlags, type StringSelectMenuInteraction } from 'discord.js';
+import { type ButtonInteraction, channelMention, MessageFlags, type StringSelectMenuInteraction } from 'discord.js';
 import { binderPost, isCollectionId, overviewPost, parseCollectionAction } from '../collection-view.ts';
-import { CaseEconomy, economyRules } from '../economy.ts';
+import { CrateEconomy, economyRules } from '../economy.ts';
 import { DocumentPlayerStore } from '../economy-repository.ts';
 
-/** The buttons and the family menu of /case collection. The message is ephemeral: only its owner can click */
+/** The buttons and the family menu of /crate collection. The message is ephemeral: only its owner can click */
 @ApplyOptions<InteractionHandler.Options>({ interactionHandlerType: InteractionHandlerTypes.MessageComponent })
-export class CaseCollectionHandler extends InteractionHandler {
+export class CrateCollectionHandler extends InteractionHandler {
 	public override parse(interaction: ButtonInteraction | StringSelectMenuInteraction) {
 		return isCollectionId(interaction.customId) ? this.some() : this.none();
 	}
@@ -18,7 +18,7 @@ export class CaseCollectionHandler extends InteractionHandler {
 		const cfg = config.rcCrate;
 		if (!cfg || interaction.guildId !== config.guildId || interaction.channelId !== cfg.channelId) {
 			await interaction.reply({
-				content: 'RC Crate is not enabled in this channel.',
+				content: cfg ? `RC Crate is played in ${channelMention(cfg.channelId)}.` : 'RC Crate is turned off.',
 				flags: MessageFlags.Ephemeral,
 			});
 			return;
@@ -30,7 +30,7 @@ export class CaseCollectionHandler extends InteractionHandler {
 				interaction.customId,
 				interaction.isStringSelectMenu() ? interaction.values : [],
 			);
-			const economy = new CaseEconomy(
+			const economy = new CrateEconomy(
 				new DocumentPlayerStore(db),
 				Date.now,
 				undefined,
