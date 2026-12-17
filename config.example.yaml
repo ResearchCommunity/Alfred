@@ -77,3 +77,12 @@ chastity:
     # walletCapHours, startingBalanceHours, bankCapHours, multiplierFlatHours,
     # multiplierTargetDays, multiplierTarget, removeCostRatio,
     # bankShortfallFactor, spinCostHours, wheel
+
+# Optional RC Crate feature. Omit to disable.
+#rcCrate:
+#    channelId: '000000000000000000'
+#    startingBalance: 500
+#    dailyAllowance: 500
+#    openingCost: 50
+#    maxQueuedOpenings: 32
+#    queueWaitSeconds: 120
